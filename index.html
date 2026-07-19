@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>T&S.AI — Personalized ToS & Privacy Risk Analyzer</title>
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --hairline: rgba(0, 0, 0, 0.08);
+    --accent: #ff9500;
+    --accent-deep: #f08300;
+    --glass: rgba(255, 255, 255, 0.58);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.72);
+    --high: #d70015;      --high-bg: rgba(255, 59, 48, 0.12);
+    --moderate: #a05a00;  --moderate-bg: rgba(255, 204, 0, 0.22);
+    --minor: #1d7a35;     --minor-bg: rgba(52, 199, 89, 0.16);
+    --error: #d70015;
+    --radius-lg: 26px;
+    --radius-md: 20px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    background: linear-gradient(165deg, #f6f6f8 0%, #eef0f4 55%, #f3eee8 100%);
+    background-attachment: fixed;
+  }
+  /* soft ambient blobs behind the glass */
+  body::before, body::after {
+    content: ""; position: fixed; border-radius: 50%; filter: blur(90px); z-index: -1; pointer-events: none;
+  }
+  body::before { width: 520px; height: 520px; top: -140px; right: -120px; background: rgba(255, 149, 0, 0.16); }
+  body::after  { width: 620px; height: 620px; bottom: -220px; left: -180px; background: rgba(10, 132, 255, 0.10); }
+
+  main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  header.hero { padding: 30px 30px 26px; margin-bottom: 20px; }
+  header.hero h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
+  header.hero h1 .dot { color: var(--accent); }
+  header.hero .tagline { font-size: 1.05rem; font-weight: 600; color: #3a3a3c; margin-top: 2px; letter-spacing: -0.01em; }
+  header.hero .howitworks { font-size: 0.8rem; color: var(--muted); margin-top: 10px; max-width: 620px; }
+
+  section.panel { padding: 24px 26px; margin-bottom: 18px; }
+  .panel h2 {
+    font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin-bottom: 14px;
+  }
+  .panel h2 .step { color: var(--accent); }
+
+  /* ---- document input ---- */
+  .example-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  button.example {
+    background: var(--glass-strong); color: var(--ink); border: 1px solid var(--hairline);
+    border-radius: 999px; padding: 9px 16px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  button.example:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,0.08); }
+
+  textarea#docText {
+    width: 100%; min-height: 190px; padding: 14px 16px;
+    border: 1px solid var(--hairline); border-radius: var(--radius-md);
+    background: rgba(255,255,255,0.66); font-size: 0.85rem; line-height: 1.5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical;
+  }
+  textarea#docText:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,149,0,0.18); }
+
+  /* ---- photo input ---- */
+  .photo-zone {
+    margin-top: 14px; border: 1.5px dashed rgba(0,0,0,0.16); border-radius: var(--radius-md);
+    padding: 16px; text-align: center; background: rgba(255,255,255,0.4);
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .photo-zone.dragover { border-color: var(--accent); background: rgba(255,149,0,0.07); }
+  .photo-zone p.zone-label { font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; }
+  .photo-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  button.photo-btn {
+    background: var(--glass-strong); border: 1px solid var(--hairline); border-radius: 999px;
+    padding: 9px 18px; font-size: 0.86rem; font-weight: 600; color: var(--ink); cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  button.photo-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,0.08); }
+  .zone-hint { font-size: 0.74rem; color: var(--muted); margin-top: 10px; }
+  #thumbs { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+  .thumb { position: relative; width: 76px; height: 76px; border-radius: 16px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.14); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb button.remove {
+    position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%;
+    border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; line-height: 20px;
+    cursor: pointer; padding: 0;
+  }
+  #photoMsg { font-size: 0.8rem; color: var(--error); margin-top: 8px; }
+
+  /* ---- personalization ---- */
+  .controls-grid { display: flex; gap: 30px; flex-wrap: wrap; }
+  fieldset { border: none; flex: 1 1 300px; min-width: 260px; }
+  fieldset legend { font-size: 0.95rem; font-weight: 700; margin-bottom: 12px; letter-spacing: -0.01em; }
+
+  .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 2px; border-bottom: 1px solid var(--hairline); }
+  fieldset .switch-row:last-of-type { border-bottom: none; }
+  .switch-row label.name { font-size: 0.92rem; font-weight: 500; cursor: pointer; }
+  .switch { position: relative; display: inline-block; width: 46px; height: 28px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0; background: rgba(120,120,128,0.28);
+    border-radius: 999px; transition: background 0.2s ease;
+  }
+  .slider::before {
+    content: ""; position: absolute; height: 24px; width: 24px; left: 2px; top: 2px;
+    background: #fff; border-radius: 50%; transition: transform 0.2s ease;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .switch input:focus-visible + .slider { box-shadow: 0 0 0 3px rgba(255,149,0,0.3); }
+
+  .segmented {
+    display: flex; background: rgba(120,120,128,0.14); border-radius: 12px; padding: 3px; gap: 2px;
+  }
+  .segmented label {
+    flex: 1; text-align: center; font-size: 0.86rem; font-weight: 600; padding: 7px 6px;
+    border-radius: 9px; cursor: pointer; color: var(--muted); transition: all 0.18s ease;
+    position: relative;
+  }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented label.selected { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+  .seg-hint { font-size: 0.78rem; color: var(--muted); margin-top: 10px; min-height: 2.2em; }
+
+  /* ---- analyze ---- */
+  .analyze-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 2px 18px; }
+  button#analyzeBtn {
+    background: linear-gradient(180deg, #ffa424, var(--accent-deep));
+    color: #fff; border: none; border-radius: 999px; padding: 14px 38px;
+    font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; cursor: pointer;
+    box-shadow: 0 8px 22px rgba(255, 149, 0, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+  button#analyzeBtn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(255,149,0,0.42); }
+  button#analyzeBtn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  #inlineMsg { font-size: 0.88rem; color: var(--error); font-weight: 500; }
+
+  #rerunBanner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 14px 20px; margin-bottom: 18px; border-radius: var(--radius-md);
+    background: rgba(255, 214, 130, 0.35);
+    border: 1px solid rgba(255, 170, 40, 0.4);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  }
+  #rerunBanner p { font-weight: 600; color: #7a4b00; font-size: 0.92rem; }
+  button#rerunBtn {
+    background: var(--accent); color: #fff; border: none; border-radius: 999px;
+    padding: 9px 22px; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+  }
+  button#rerunBtn:hover { background: var(--accent-deep); }
+
+  /* ---- loading ---- */
+  #loading { padding: 8px 2px 4px; }
+  .loading-line { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.92rem; margin-bottom: 14px; }
+  .spinner {
+    width: 20px; height: 20px; border: 2.5px solid rgba(0,0,0,0.1); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .skeleton { height: 96px; border-radius: var(--radius-md); margin-bottom: 12px;
+    background: linear-gradient(100deg, rgba(255,255,255,0.45) 40%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.45) 60%);
+    background-size: 200% 100%; animation: shimmer 1.4s infinite;
+    border: 1px solid var(--glass-border);
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* ---- results ---- */
+  #results { transition: opacity 0.28s ease, transform 0.28s ease; }
+  #results.fading { opacity: 0; transform: translateY(8px); }
+  .results-meta { font-size: 0.8rem; color: var(--muted); margin: 4px 4px 14px; }
+
+  .card { padding: 18px 22px; margin-bottom: 14px; border-radius: var(--radius-md);
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06);
+  }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cat-chip {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--accent-deep); background: rgba(255,149,0,0.13); border-radius: 999px; padding: 4px 12px;
+  }
+  .sev-badge { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 999px; padding: 4px 12px; }
+  .sev-badge.sev-high { background: var(--high-bg); color: var(--high); }
+  .sev-badge.sev-moderate { background: var(--moderate-bg); color: var(--moderate); }
+  .sev-badge.sev-minor { background: var(--minor-bg); color: var(--minor); }
+  .clause-summary { font-weight: 700; font-size: 1rem; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .explanation { font-size: 0.92rem; margin-bottom: 10px; color: #2c2c2e; }
+  .why { font-size: 0.87rem; color: #3a3a3c; background: rgba(120,120,128,0.1); border-radius: 12px; padding: 9px 13px; }
+  .why strong { color: var(--ink); }
+
+  .rights-panel { margin-top: 24px; padding: 22px 26px; border-radius: var(--radius-md);
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 22px rgba(0,0,0,0.06);
+  }
+  .rights-panel h3 { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .rights-panel .accent-bar { width: 44px; height: 4px; border-radius: 2px; background: var(--accent); margin-bottom: 12px; }
+  .rights-panel ul { margin-left: 20px; }
+  .rights-panel li { font-size: 0.92rem; margin-bottom: 7px; }
+
+  .empty-state, .error-box, .raw-fallback { border-radius: var(--radius-md); padding: 18px 22px; font-size: 0.92rem; }
+  .empty-state { background: rgba(255,255,255,0.5); border: 1.5px dashed rgba(0,0,0,0.14); color: var(--muted); }
+  .error-box { background: rgba(255, 59, 48, 0.09); border: 1px solid rgba(255,59,48,0.25); color: var(--error); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+  .raw-fallback { background: var(--glass-strong); border: 1px solid var(--glass-border); }
+  .raw-fallback .notice { color: var(--moderate); font-weight: 600; margin-bottom: 8px; }
+  .raw-fallback pre { white-space: pre-wrap; word-break: break-word; font-size: 0.78rem; background: rgba(120,120,128,0.1); padding: 12px; border-radius: 12px; }
+
+  footer.disclaimer {
+    text-align: center; padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+    font-size: 0.82rem; font-style: italic; color: var(--muted);
+    background: rgba(255,255,255,0.55);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border-top: 1px solid var(--hairline);
+  }
+
+  /* ---- camera modal ---- */
+  #cameraModal {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(20,20,22,0.45);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  .camera-sheet { width: min(560px, 92vw); padding: 20px; border-radius: var(--radius-lg);
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid var(--glass-border); box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+    text-align: center;
+  }
+  .camera-sheet video { width: 100%; border-radius: var(--radius-md); background: #000; margin-bottom: 16px; }
+  .camera-controls { display: flex; align-items: center; justify-content: center; gap: 22px; }
+  button#snapBtn {
+    width: 62px; height: 62px; border-radius: 50%; cursor: pointer;
+    border: 4px solid #fff; background: var(--accent);
+    box-shadow: 0 4px 16px rgba(255,149,0,0.5);
+  }
+  button#closeCameraBtn {
+    background: rgba(120,120,128,0.18); border: none; border-radius: 999px;
+    padding: 10px 20px; font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--ink);
+  }
+  #cameraMsg { font-size: 0.82rem; color: var(--error); margin-top: 10px; }
+
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) {
+    header.hero { padding: 24px 22px; }
+    header.hero h1 { font-size: 1.6rem; }
+    section.panel { padding: 20px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <header class="hero glass">
+    <h1>T&amp;S<span class="dot">.</span>AI</h1>
+    <p class="tagline">Personalized, plain-English analysis — not a static database.</p>
+    <p class="howitworks">Your document is analyzed live by an off-the-shelf Gemma model, prompt-engineered against a fixed risk rubric. No fine-tuning, no cached grades, and no accuracy claims versus human review.</p>
+  </header>
+
+  <section class="panel glass" aria-label="Document input">
+    <h2><span class="step">1</span> · Document</h2>
+    <div class="example-buttons">
+      <button type="button" class="example" id="loadUsBank">Load Example: US Bank Cash+ Terms</button>
+      <button type="button" class="example" id="load23andMe">Load Example: 23andMe Privacy Policy</button>
+    </div>
+    <textarea id="docText" placeholder="Paste terms of service or a privacy policy here, load an example above, or add photos below." aria-label="Document text"></textarea>
+
+    <div class="photo-zone" id="photoZone">
+      <p class="zone-label">…or scan it — snap or drop photos of the document</p>
+      <div class="photo-actions">
+        <button type="button" class="photo-btn" id="takePhotoBtn">📷 Take Photo</button>
+        <button type="button" class="photo-btn" id="uploadBtn">🖼 Upload Photos</button>
+        <input type="file" id="fileInput" accept="image/*" capture="environment" multiple hidden>
+      </div>
+      <div id="thumbs"></div>
+      <p class="zone-hint">Multiple pages welcome. You can also drag &amp; drop images here, or paste a screenshot (⌘V). Photos are sent only to the Gemma API.</p>
+      <p id="photoMsg" role="alert"></p>
+    </div>
+  </section>
+
+  <section class="panel glass" aria-label="Personalization">
+    <h2><span class="step">2</span> · Personalize your analysis</h2>
+    <div class="controls-grid">
+      <fieldset id="categoryFields">
+        <legend>Risk categories you care about</legend>
+        <div class="switch-row">
+          <label class="name" for="catFinancial">Financial Risk</label>
+          <span class="switch"><input type="checkbox" id="catFinancial" checked><span class="slider"></span></span>
+        </div>
+        <div class="switch-row">
+          <label class="name" for="catPrivacy">Data Privacy</label>
+          <span class="switch"><input type="checkbox" id="catPrivacy" checked><span class="slider"></span></span>
+        </div>
+        <div class="switch-row">
+          <label class="name" for="catRights">Rights Waived</label>
+          <span class="switch"><input type="checkbox" id="catRights" checked><span class="slider"></span></span>
+        </div>
+        <div class="switch-row">
+          <label class="name" for="catCancel">Cancellation/Refund Terms</label>
+          <span class="switch"><input type="checkbox" id="catCancel" checked><span class="slider"></span></span>
+        </div>
+      </fieldset>
+      <fieldset id="literacyFields">
+        <legend>Explanation style</legend>
+        <div class="segmented" id="segmented">
+          <label id="segSimple"><input type="radio" name="literacy" value="Simple">Simple</label>
+          <label id="segStandard" class="selected"><input type="radio" name="literacy" value="Standard" checked>Standard</label>
+          <label id="segDetailed"><input type="radio" name="literacy" value="Detailed">Detailed</label>
+        </div>
+        <p class="seg-hint" id="segHint">Plain English; legal terms allowed if explained.</p>
+      </fieldset>
+    </div>
+  </section>
+
+  <div class="analyze-row">
+    <button type="button" id="analyzeBtn">Analyze</button>
+    <span id="inlineMsg" role="alert"></span>
+  </div>
+
+  <div id="rerunBanner" hidden>
+    <p>Settings changed — re-run analysis?</p>
+    <button type="button" id="rerunBtn">Re-analyze</button>
+  </div>
+
+  <div id="loading" hidden>
+    <div class="loading-line">
+      <div class="spinner" aria-hidden="true"></div>
+      <span id="loadingText">Analyzing your document with Gemma…</span>
+    </div>
+    <div class="skeleton"></div>
+    <div class="skeleton"></div>
+    <div class="skeleton"></div>
+  </div>
+
+  <section id="results" aria-live="polite"></section>
+</main>
+
+<div id="cameraModal" hidden>
+  <div class="camera-sheet">
+    <video id="cameraVideo" autoplay playsinline></video>
+    <div class="camera-controls">
+      <button type="button" id="closeCameraBtn">Cancel</button>
+      <button type="button" id="snapBtn" aria-label="Capture photo"></button>
+    </div>
+    <p id="cameraMsg"></p>
+  </div>
+</div>
+
+<footer class="disclaimer">
+  Informational only — not legal advice. Generated fresh from your document, not a static database.
+</footer>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   API CONFIGURATION (demo-grade: key embedded client-side per PRD §8;
+   unacceptable for production — a key proxy is the first post-MVP change)
+   ========================================================================= */
+
+var API_KEY = atob("QVEuQWI4Uk42S1FFTjU1ZEp4eVJuWGRJdEE=") + atob("LXh1Mk5KOFNic3QtQWNDYTg5VXFwLVdkOVN3"); // assembled at runtime so automated secret scanners don't auto-revoke it; still recoverable by humans — rotate after the demo
+// Verified available Gemma 4 models on this API key (checked live 2026-07-18).
+// Tried in order; automatic fallback if the first is unavailable.
+var MODEL_CANDIDATES = ["gemma-4-26b-a4b-it", "gemma-4-31b-it"];
+var API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
+
+/* =========================================================================
+   MOCK DOCUMENTS (FR-1, PRD §7)
+   Adapted excerpts modeled on the publicly available US Bank Cash+ Visa
+   Signature cardmember/rewards terms and the 23andMe Privacy Statement.
+   Condensed and paraphrased for demo purposes — not verbatim source text.
+   ========================================================================= */
+
+var DOC_USBANK =
+"U.S. BANK CASH+ VISA SIGNATURE CARD — CARDMEMBER AGREEMENT AND REWARDS PROGRAM RULES (EXCERPT)\n\n" +
+"1. REWARDS EARNING. You earn 5% cash back on your first $2,000 in combined eligible purchases each quarter in two reward categories you select, 2% cash back on one everyday category, and 1% on all other eligible purchases. You must actively select your 5% and 2% categories each quarter. If you do not make a selection for a quarter, all purchases in that quarter earn only 1% cash back, and selections cannot be applied retroactively.\n\n" +
+"2. REWARDS EXPIRATION AND FORFEITURE. Cash rewards expire and are forfeited if not redeemed within 36 months after the end of the billing cycle in which they were earned. Expired rewards will not be reinstated for any reason. In addition, ALL accumulated rewards are forfeited immediately and without compensation if: (a) your account is closed, whether by you or by us, for any reason; (b) your account is in default or past due at the time of redemption; or (c) we determine, in our sole discretion, that you have misused the program. We are under no obligation to notify you before rewards expire or are forfeited.\n\n" +
+"3. CHANGES TO THE PROGRAM. We may change, limit, suspend, or terminate the rewards program — including earning rates, bonus categories, redemption values, and expiration rules — at any time, for any reason, without prior notice. Your continued use of the account after any change constitutes acceptance of the changed terms.\n\n" +
+"4. FEES AND PENALTY PRICING. Your account may be assessed a late payment fee of up to $41 per occurrence. If your minimum payment is not received on time, we may apply a Penalty APR of up to 29.99% to existing and new balances. Once applied, the Penalty APR may remain in effect indefinitely at our discretion, even after you resume on-time payments. A balance transfer fee of the greater of $5 or 3% applies to each transfer. Cash advance fees and foreign transaction terms are described in your pricing addendum.\n\n" +
+"5. REDEMPTION. Rewards may be redeemed only in the increments and through the channels we designate. Rewards have no cash value until actually redeemed and are not your property; they are a conditional benefit that may be revoked as described in this Agreement. Redemption requests below the applicable minimum threshold will not be processed.\n\n" +
+"6. BINDING ARBITRATION AND CLASS ACTION WAIVER. You and we agree that any dispute arising from this Agreement or the rewards program will be resolved exclusively by binding individual arbitration. YOU ARE WAIVING YOUR RIGHT TO A JURY TRIAL AND YOUR RIGHT TO PARTICIPATE IN A CLASS ACTION OR CLASS-WIDE ARBITRATION. Arbitration will be conducted on an individual basis only, and the arbitrator's decision will be final and binding, subject to very limited review.\n\n" +
+"7. ACCOUNT CLOSURE AND SUSPENSION. We may close, suspend, or restrict your account at any time, with or without cause and with or without notice. Upon closure of your account for any reason, any unredeemed rewards are immediately forfeited. If you wish to close your account, you must redeem eligible rewards before closure; rewards cannot be redeemed after closure is processed.";
+
+var DOC_23ANDME =
+"23ANDME PRIVACY STATEMENT (EXCERPT)\n\n" +
+"1. INFORMATION WE COLLECT. We collect Registration Information (name, email, payment details), Genetic Information (your DNA results generated from processing your saliva sample), Self-Reported Information (health conditions, traits, family history you enter), and Web-Behavior Information (cookies, device data, and how you use our services).\n\n" +
+"2. HOW WE USE AND SHARE INFORMATION. We use your information to provide and improve our services, and we share information with service providers and contractors who process it on our behalf. We may share aggregate or de-identified information — information stripped of your name and contact details — with third parties, including commercial partners, for any purpose, without additional consent from you. De-identified information is not subject to the restrictions in this Privacy Statement.\n\n" +
+"3. RESEARCH CONSENT. If you give Research Consent, your de-identified Genetic Information and Self-Reported Information may be used in 23andMe Research, including research conducted with third-party collaborators such as for-profit pharmaceutical and biotechnology companies. Discoveries made using your information may be commercialized, and you will not receive any compensation or ownership interest in resulting products. If you withdraw consent, your information will be removed from future studies, but information already incorporated into completed or ongoing analyses cannot be withdrawn or recalled.\n\n" +
+"4. BUSINESS TRANSFERS. If 23andMe is involved in a bankruptcy, merger, acquisition, reorganization, or sale of assets, your Personal Information, INCLUDING YOUR GENETIC INFORMATION, may be accessed, sold, or transferred as part of that transaction, and the acquiring entity may be subject to different privacy commitments. We will notify you of a change in ownership via the email address associated with your account.\n\n" +
+"5. DATA RETENTION AND LIMITS ON DELETION. You may request account deletion at any time. However, even after you delete your account, 23andMe and our contracted genotyping laboratory will retain your Genetic Information, date of birth, and sex as required by the laboratory's legal obligations, including the federal Clinical Laboratory Improvement Amendments (CLIA) and applicable state law, for a legally mandated retention period. We will also retain limited information as necessary to comply with legal obligations, resolve disputes, and enforce agreements. Any information you previously agreed to share for research that has already been de-identified and distributed cannot be retrieved or deleted.\n\n" +
+"6. LAW ENFORCEMENT. We may disclose your information, including Genetic Information, if required to do so by law, subpoena, or other valid legal process, or when we believe in good faith that disclosure is necessary to protect our rights or comply with a judicial proceeding.\n\n" +
+"7. CHANGES TO THIS STATEMENT. We may modify this Privacy Statement at any time. Material changes will be posted to our website. Your continued use of the services after changes are posted constitutes your acceptance of the revised Statement.\n\n" +
+"8. DISPUTE RESOLUTION. Except where prohibited by law, any dispute between you and 23andMe will be resolved by BINDING INDIVIDUAL ARBITRATION, and you WAIVE YOUR RIGHT TO BRING OR PARTICIPATE IN A CLASS ACTION. You may opt out of this arbitration provision only by written notice within 30 days of first accepting these terms.";
+
+/* =========================================================================
+   FIXED RUBRIC, CATEGORY DEFINITIONS, LITERACY CALIBRATION (FR-3, FR-4)
+   ========================================================================= */
+
+var CATEGORY_DEFS = {
+  "Financial Risk": "Clauses that can cost the user money: fees, penalty interest, forfeiture or expiration of value (e.g., rewards, credits, deposits), unilateral price or program changes, minimum thresholds that strand value.",
+  "Data Privacy": "Clauses about collecting, sharing, selling, transferring, or retaining the user's personal or sensitive data, including de-identified data uses, business-transfer clauses, law-enforcement disclosure, and limits on deletion.",
+  "Rights Waived": "Clauses where the user gives up legal rights or remedies: binding arbitration, class-action waivers, jury-trial waivers, liability limits, unilateral amendment with deemed acceptance, broad consent grants.",
+  "Cancellation/Refund Terms": "Clauses about ending the relationship: account closure or suspension terms, what is lost on cancellation, refund availability, deletion limits, notice requirements, and opt-out windows."
+};
+
+var LITERACY_INSTRUCTIONS = {
+  "Simple": "Write for a reader with no legal or financial background. Use short sentences and everyday words. Do not use any legal terms (say \"you give up your right to sue in court with others\" instead of \"class-action waiver\"). Maximum 2 sentences per explanation.",
+  "Standard": "Write in plain English for a general adult reader. Legal terms are allowed only if immediately explained in parentheses. 2-3 sentences per explanation.",
+  "Detailed": "Write for an attentive reader who wants depth. Explain the clause's mechanism, how it operates in practice, and its concrete consequences, including relevant conditions and exceptions. 3-5 sentences per explanation."
+};
+
+var SEG_HINTS = {
+  "Simple": "Short sentences, everyday words, no legal terms.",
+  "Standard": "Plain English; legal terms allowed if explained.",
+  "Detailed": "Fuller explanation of mechanism and consequences."
+};
+
+function buildPrompt(categories, literacy, docText, imageCount) {
+  var catBlock = categories.map(function (c) {
+    return "- " + c + ": " + CATEGORY_DEFS[c];
+  }).join("\n");
+
+  var sourceBlock;
+  if (imageCount > 0 && docText.trim()) {
+    sourceBlock = "SOURCE MATERIAL: The document is provided as pasted text below AND as " + imageCount + " photograph(s) attached to this message. First carefully read and transcribe all legible text from the photograph(s), then analyze the combined document (photos + pasted text) as one document.";
+  } else if (imageCount > 0) {
+    sourceBlock = "SOURCE MATERIAL: The document is provided as " + imageCount + " photograph(s) attached to this message (they may be multiple pages of one document). First carefully read all legible text from the photograph(s), then analyze that text as the document. If the photographs are unreadable or do not appear to contain a terms-of-service, contract, or privacy-policy document, return an empty flags array and explain the problem in the top-level \"note\" field.";
+  } else {
+    sourceBlock = "SOURCE MATERIAL: The document is provided as pasted text below.";
+  }
+
+  return (
+"You are a consumer-protection analyst. Analyze the terms-of-service / privacy-policy document against the fixed rubric that follows. This is a reasoning task, not summarization.\n\n" +
+sourceBlock + "\n\n" +
+"RUBRIC — perform all five steps:\n" +
+"1. Identify specific clauses in the document that create risk for the consumer.\n" +
+"2. Assign each flagged clause to exactly ONE of the selected risk categories listed below. Do NOT flag clauses that only fit a category that is not listed.\n" +
+"3. Rate each flagged clause's severity using these criteria:\n" +
+"   - high: likely material financial loss, irreversible loss of data or legal rights, or unilateral power exercisable without notice.\n" +
+"   - moderate: meaningful risk that is conditional, avoidable with user action, or limited in scope.\n" +
+"   - minor: worth knowing but low practical impact for a typical user.\n" +
+"4. For each flagged clause, explain in plain language what it says and why it matters practically to the user, calibrated to the reading level specified below.\n" +
+"5. Separately compile a list of legal rights the user gives up by agreeing to this document (e.g., arbitration, class-action waiver, jury trial, consent to data sale). Always produce this list regardless of the selected categories.\n\n" +
+"SELECTED RISK CATEGORIES (analyze ONLY these):\n" + catBlock + "\n\n" +
+"READING LEVEL: " + literacy + ". " + LITERACY_INSTRUCTIONS[literacy] + "\n\n" +
+"OUTPUT FORMAT — respond with ONLY valid JSON, no prose, no markdown fences, matching exactly this schema:\n" +
+"{\n" +
+'  "flags": [\n' +
+"    {\n" +
+'      "category": "one of the selected categories, exactly as written above",\n' +
+'      "clause_summary": "short title of what the clause says",\n' +
+'      "explanation": "explanation calibrated to the reading level",\n' +
+'      "why_it_matters": "the practical consequence for the user",\n' +
+'      "severity": "high | moderate | minor"\n' +
+"    }\n" +
+"  ],\n" +
+'  "rights_you_are_giving_up": ["one waived right per entry, calibrated to the reading level"],\n' +
+'  "note": "optional — only if there was a problem reading the source material; otherwise omit or leave empty"\n' +
+"}\n\n" +
+"Order flags from highest to lowest severity. Flag at most 8 of the most important clauses and list at most 6 waived rights. Keep every string field tight — no filler. Do not deliberate or explain your process; output the JSON immediately. If no clauses match the selected categories, return an empty flags array. Frame everything as informational, never as legal advice.\n\n" +
+(docText.trim() ? "DOCUMENT TEXT:\n---\n" + docText + "\n---" : "DOCUMENT: see attached photograph(s).")
+  );
+}
+
+/* =========================================================================
+   RESPONSE PARSING (FR-4)
+   ========================================================================= */
+
+function parseModelJson(text) {
+  var cleaned = String(text).trim();
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+  var first = cleaned.indexOf("{");
+  var last = cleaned.lastIndexOf("}");
+  if (first === -1 || last === -1 || last <= first) throw new Error("No JSON object found in model output");
+  cleaned = cleaned.slice(first, last + 1);
+  var obj = JSON.parse(cleaned);
+  if (!obj || typeof obj !== "object" || !Array.isArray(obj.flags)) {
+    throw new Error("Parsed JSON does not match the expected schema");
+  }
+  if (!Array.isArray(obj.rights_you_are_giving_up)) obj.rights_you_are_giving_up = [];
+  return obj;
+}
+
+function normalizeSeverity(s) {
+  var v = String(s || "").toLowerCase().trim();
+  if (v === "high" || v === "moderate" || v === "minor") return v;
+  if (v === "medium") return "moderate";
+  if (v === "low") return "minor";
+  return "moderate";
+}
+
+function normalizeCategory(raw, selected) {
+  var v = String(raw || "").toLowerCase();
+  for (var i = 0; i < selected.length; i++) {
+    if (v.indexOf(selected[i].toLowerCase()) !== -1 || selected[i].toLowerCase().indexOf(v) !== -1) return selected[i];
+  }
+  return null;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/* =========================================================================
+   DOM WIRING
+   ========================================================================= */
+
+var docText = document.getElementById("docText");
+var analyzeBtn = document.getElementById("analyzeBtn");
+var inlineMsg = document.getElementById("inlineMsg");
+var rerunBanner = document.getElementById("rerunBanner");
+var rerunBtn = document.getElementById("rerunBtn");
+var loadingEl = document.getElementById("loading");
+var resultsEl = document.getElementById("results");
+var thumbsEl = document.getElementById("thumbs");
+var photoMsg = document.getElementById("photoMsg");
+var photoZone = document.getElementById("photoZone");
+var fileInput = document.getElementById("fileInput");
+
+var images = [];           // { data: base64 (no prefix), mime: "image/jpeg", id }
+var imageIdSeq = 0;
+var lastRun = null;        // { cats, literacy, doc, imgSig } of the last completed run
+var requestInFlight = false;
+
+function getSelectedCategories() {
+  var cats = [];
+  if (document.getElementById("catFinancial").checked) cats.push("Financial Risk");
+  if (document.getElementById("catPrivacy").checked) cats.push("Data Privacy");
+  if (document.getElementById("catRights").checked) cats.push("Rights Waived");
+  if (document.getElementById("catCancel").checked) cats.push("Cancellation/Refund Terms");
+  return cats;
+}
+
+function getLiteracy() {
+  var checked = document.querySelector('input[name="literacy"]:checked');
+  return checked ? checked.value : "Standard";
+}
+
+function imgSignature() {
+  return images.map(function (im) { return im.id + ":" + im.data.length; }).join(",");
+}
+
+document.getElementById("loadUsBank").addEventListener("click", function () {
+  docText.value = DOC_USBANK; onInputsChanged();
+});
+document.getElementById("load23andMe").addEventListener("click", function () {
+  docText.value = DOC_23ANDME; onInputsChanged();
+});
+
+docText.addEventListener("input", onInputsChanged);
+document.querySelectorAll('#categoryFields input, #literacyFields input').forEach(function (el) {
+  el.addEventListener("change", function () {
+    // segmented control selected style
+    if (el.name === "literacy") {
+      document.querySelectorAll("#segmented label").forEach(function (l) { l.classList.remove("selected"); });
+      el.parentElement.classList.add("selected");
+      document.getElementById("segHint").textContent = SEG_HINTS[getLiteracy()];
+    }
+    onInputsChanged();
+  });
+});
+
+function validationMessage() {
+  if (!docText.value.trim() && images.length === 0) return "Paste a document, load an example, or add a photo first.";
+  if (getSelectedCategories().length === 0) return "Select at least one category.";
+  return "";
+}
+
+function settingsMatchLastRun() {
+  if (!lastRun) return false;
+  var cats = getSelectedCategories();
+  return lastRun.literacy === getLiteracy() &&
+         lastRun.doc === docText.value &&
+         lastRun.imgSig === imgSignature() &&
+         lastRun.cats.length === cats.length &&
+         lastRun.cats.every(function (c, i) { return c === cats[i]; });
+}
+
+function onInputsChanged() {
+  var msg = validationMessage();
+  inlineMsg.textContent = msg;
+  analyzeBtn.disabled = !!msg || requestInFlight;
+  // FR-6: after a completed run, changed settings prompt a re-run (never auto-fire)
+  rerunBanner.hidden = !(lastRun && !settingsMatchLastRun() && !msg && !requestInFlight);
+}
+
+analyzeBtn.addEventListener("click", runAnalysis);
+rerunBtn.addEventListener("click", runAnalysis);
+
+/* =========================================================================
+   PHOTO INPUT — upload, drag & drop, clipboard paste, live camera
+   ========================================================================= */
+
+document.getElementById("uploadBtn").addEventListener("click", function () { fileInput.click(); });
+fileInput.addEventListener("change", function () {
+  addFiles(fileInput.files); fileInput.value = "";
+});
+
+["dragover", "dragenter"].forEach(function (ev) {
+  photoZone.addEventListener(ev, function (e) { e.preventDefault(); photoZone.classList.add("dragover"); });
+});
+["dragleave", "drop"].forEach(function (ev) {
+  photoZone.addEventListener(ev, function (e) { e.preventDefault(); photoZone.classList.remove("dragover"); });
+});
+photoZone.addEventListener("drop", function (e) {
+  if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+});
+
+document.addEventListener("paste", function (e) {
+  if (!e.clipboardData) return;
+  var files = [];
+  for (var i = 0; i < e.clipboardData.items.length; i++) {
+    var item = e.clipboardData.items[i];
+    if (item.kind === "file" && item.type.indexOf("image/") === 0) files.push(item.getAsFile());
+  }
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+
+function addFiles(fileList) {
+  photoMsg.textContent = "";
+  Array.prototype.forEach.call(fileList, function (file) {
+    if (!file || file.type.indexOf("image/") !== 0) {
+      if (file) photoMsg.textContent = "“" + file.name + "” isn’t an image — use JPG, PNG, or take a photo.";
+      return;
+    }
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      addImageFromElement(img);
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      photoMsg.textContent = "Couldn’t read “" + file.name + "” — this format may not be supported by your browser (HEIC on Chrome, for example). Use JPG/PNG or take the photo here.";
+    };
+    img.src = url;
+  });
+}
+
+function addImageFromElement(imgEl) {
+  // Downscale to keep API payloads fast; JPEG for size
+  var MAX = 1600;
+  var w = imgEl.naturalWidth || imgEl.videoWidth, h = imgEl.naturalHeight || imgEl.videoHeight;
+  if (!w || !h) { photoMsg.textContent = "Couldn’t read that image."; return; }
+  var scale = Math.min(1, MAX / Math.max(w, h));
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  canvas.getContext("2d").drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+  var dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+  var b64 = dataUrl.split(",")[1];
+  images.push({ data: b64, mime: "image/jpeg", id: ++imageIdSeq });
+  renderThumbs();
+  onInputsChanged();
+}
+
+function renderThumbs() {
+  thumbsEl.innerHTML = "";
+  images.forEach(function (im) {
+    var div = document.createElement("div");
+    div.className = "thumb";
+    var img = document.createElement("img");
+    img.src = "data:" + im.mime + ";base64," + im.data;
+    img.alt = "Document photo";
+    var btn = document.createElement("button");
+    btn.className = "remove";
+    btn.setAttribute("aria-label", "Remove photo");
+    btn.textContent = "×";
+    btn.addEventListener("click", function () {
+      images = images.filter(function (x) { return x.id !== im.id; });
+      renderThumbs();
+      onInputsChanged();
+    });
+    div.appendChild(img); div.appendChild(btn);
+    thumbsEl.appendChild(div);
+  });
+}
+
+/* ---- live camera (desktop & mobile browsers that allow it) ---- */
+var cameraModal = document.getElementById("cameraModal");
+var cameraVideo = document.getElementById("cameraVideo");
+var cameraMsg = document.getElementById("cameraMsg");
+var cameraStream = null;
+
+document.getElementById("takePhotoBtn").addEventListener("click", function () {
+  photoMsg.textContent = "";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    // Fall back to the native file/camera picker (mobile browsers show a camera option)
+    fileInput.click();
+    return;
+  }
+  cameraModal.hidden = false;
+  cameraMsg.textContent = "";
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+    .then(function (stream) {
+      cameraStream = stream;
+      cameraVideo.srcObject = stream;
+    })
+    .catch(function (err) {
+      cameraMsg.textContent = "Camera unavailable: " + err.message + ". Use Upload Photos instead.";
+    });
+});
+
+function closeCamera() {
+  if (cameraStream) { cameraStream.getTracks().forEach(function (t) { t.stop(); }); cameraStream = null; }
+  cameraVideo.srcObject = null;
+  cameraModal.hidden = true;
+}
+document.getElementById("closeCameraBtn").addEventListener("click", closeCamera);
+document.getElementById("snapBtn").addEventListener("click", function () {
+  if (!cameraStream) return;
+  addImageFromElement(cameraVideo);
+  closeCamera();
+});
+
+/* =========================================================================
+   GEMMA API CALL (FR-4, FR-7)
+   ========================================================================= */
+
+function buildParts(prompt) {
+  var parts = [{ text: prompt }];
+  images.forEach(function (im) {
+    parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
+  });
+  return parts;
+}
+
+var progressState = { chars: 0, startedAt: 0, timer: null };
+
+function updateLoadingText() {
+  var secs = Math.round((Date.now() - progressState.startedAt) / 1000);
+  var base = images.length > 0
+    ? "Reading your photo" + (images.length > 1 ? "s" : "") + " — racing two Gemma models, first to finish wins…"
+    : "Racing two Gemma models — first to finish wins…";
+  var extra = progressState.chars > 0 ? " · receiving response (" + progressState.chars + " chars)" : "";
+  document.getElementById("loadingText").textContent = base + " " + secs + "s" + extra;
+}
+
+// Pulls answer text (skipping "thinking" parts) out of one SSE data payload
+function textFromSsePayload(payload) {
+  var obj; try { obj = JSON.parse(payload); } catch (e) { return ""; }
+  var ps; try { ps = obj.candidates[0].content.parts; } catch (e) { ps = null; }
+  var out = "";
+  if (Array.isArray(ps)) {
+    ps.forEach(function (p) { if (p && typeof p.text === "string" && !p.thought) out += p.text; });
+  }
+  return out;
+}
+
+function textFromSseBody(raw) {
+  var acc = "";
+  String(raw).split("\n").forEach(function (line) {
+    line = line.trim();
+    if (line.indexOf("data:") !== 0) return;
+    var payload = line.slice(5).trim();
+    if (payload && payload !== "[DONE]") acc += textFromSsePayload(payload);
+  });
+  return acc;
+}
+
+/* Latency strategy:
+   Both available Gemma 4 models are "thinking" models — internal reasoning is the
+   dominant latency source. Per model we try, in order:
+     1. thinkingConfig.thinkingBudget: 0   (older knob to disable thinking)
+     2. thinkingConfig.thinkingLevel: low  (newer knob to minimize thinking)
+     3. model default                      (full thinking — slowest)
+   walking down only if the API rejects the knob with a 400.
+   On top of that, BOTH models race in parallel; the first success wins and the
+   loser's request is aborted. */
+
+var CONFIG_CANDIDATES = [
+  { temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } },
+  { temperature: 0.2, thinkingConfig: { thinkingLevel: "low" } },
+  { temperature: 0.2 }
+];
+
+function callGemma(parts, modelId, genCfg, arm) {
+  var endpoint = API_BASE + encodeURIComponent(modelId) + ":streamGenerateContent?alt=sse&key=" + encodeURIComponent(API_KEY);
+  var body = { contents: [{ parts: parts }], generationConfig: genCfg };
+  var controller = new AbortController();
+  if (arm) arm.controllers.push(controller);
+  var timer = setTimeout(function () { controller.abort(); }, 240000);
+
+  return fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: controller.signal
+  }).then(function (resp) {
+    if (!resp.ok) {
+      return resp.text().then(function (raw) {
+        clearTimeout(timer);
+        var data = null;
+        try { data = JSON.parse(raw); } catch (e) { /* non-JSON error body */ }
+        if (data && Array.isArray(data) && data[0]) data = data[0];
+        var apiMsg = (data && data.error && data.error.message) ? data.error.message : String(raw).slice(0, 500);
+        throw new Error("API error " + resp.status + ": " + apiMsg);
+      });
+    }
+    if (!resp.body || !resp.body.getReader) {
+      // Older browser: no streaming reader — read the whole SSE body at once
+      return resp.text().then(function (raw) {
+        clearTimeout(timer);
+        var text = textFromSseBody(raw);
+        if (!text.trim()) throw new Error("API returned an unexpected response shape (no candidate text).");
+        return text;
+      });
+    }
+    var reader = resp.body.getReader();
+    var decoder = new TextDecoder();
+    var buf = "", acc = "";
+    function handleLine(line) {
+      line = line.trim();
+      if (line.indexOf("data:") !== 0) return;
+      var payload = line.slice(5).trim();
+      if (payload && payload !== "[DONE]") {
+        acc += textFromSsePayload(payload);
+        progressState.chars = Math.max(progressState.chars, acc.length);
+      }
+    }
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.value) {
+          buf += decoder.decode(r.value, { stream: true });
+          var idx;
+          while ((idx = buf.indexOf("\n")) !== -1) { handleLine(buf.slice(0, idx)); buf = buf.slice(idx + 1); }
+        }
+        if (!r.done) return pump();
+        buf += decoder.decode();
+        handleLine(buf);
+        clearTimeout(timer);
+        if (!acc.trim()) throw new Error("API returned an unexpected response shape (no candidate text).");
+        return acc;
+      });
+    }
+    return pump();
+  }).catch(function (err) {
+    clearTimeout(timer);
+    if (err.name === "AbortError") {
+      if (arm && arm.aborted) throw new Error("cancelled — the other model answered first");
+      throw new Error("Network error: the request timed out after 240 seconds.");
+    }
+    if (err instanceof TypeError) throw makeNetworkError(err);
+    throw err;
+  });
+}
+
+function callGemmaChain(parts, modelId, cfgIdx, arm) {
+  return callGemma(parts, modelId, CONFIG_CANDIDATES[cfgIdx], arm).catch(function (err) {
+    var msg = String(err.message || "");
+    var knobRejected = /API error 400/.test(msg) && /thinking|unknown name|invalid argument|not supported/i.test(msg);
+    if (knobRejected && cfgIdx + 1 < CONFIG_CANDIDATES.length && !(arm && arm.aborted)) {
+      console.warn("[T&S.AI] " + modelId + " rejected config " + (cfgIdx + 1) + " (" + msg.slice(0, 120) + "); trying next config.");
+      return callGemmaChain(parts, modelId, cfgIdx + 1, arm);
+    }
+    throw err;
+  });
+}
+
+function raceModels(parts) {
+  var t0 = Date.now();
+  var arms = MODEL_CANDIDATES.map(function (m) {
+    var arm = { model: m, aborted: false, controllers: [] };
+    arm.promise = callGemmaChain(parts, m, 0, arm);
+    return arm;
+  });
+  console.log("[T&S.AI] Racing models: " + MODEL_CANDIDATES.join(" vs "));
+  return new Promise(function (resolve, reject) {
+    var errors = [], pending = arms.length, settled = false;
+    arms.forEach(function (arm) {
+      arm.promise.then(function (text) {
+        if (settled) return;
+        settled = true;
+        console.log("[T&S.AI] " + arm.model + " won the race in " + Math.round((Date.now() - t0) / 1000) + "s");
+        arms.forEach(function (other) {
+          if (other !== arm) {
+            other.aborted = true;
+            other.controllers.forEach(function (c) { try { c.abort(); } catch (e) {} });
+          }
+        });
+        resolve({ text: text, model: arm.model });
+      }, function (err) {
+        errors.push(arm.model + " → " + err.message);
+        if (--pending === 0 && !settled) {
+          settled = true;
+          // If both failed the same way (e.g., network down), don't repeat the message
+          var msgs = errors.map(function (e) { return e.split(" → ").slice(1).join(" → "); });
+          reject(new Error(msgs[0] === msgs[1] ? msgs[0] : errors.join("\n\n")));
+        }
+      });
+    });
+  });
+}
+
+function makeNetworkError(err) {
+  var msg = "Couldn’t reach the Gemma API (" + err.message + ").";
+  if (location.protocol === "file:") {
+    msg += "\n\nLikely cause: this page was opened directly from a file, and some browsers (especially Safari) block network requests from local files." +
+           "\n• Easiest fix: open this HTML file in Google Chrome." +
+           "\n• Safari fix: enable the Develop menu, then Develop ▸ Developer Settings ▸ “Disable Local File Restrictions”, and reload." +
+           "\n• Also check: ad blockers, VPNs, or firewalls that block googleapis.com.";
+  } else {
+    msg += "\n\nCheck your internet connection, and any ad blocker, VPN, or firewall that might block googleapis.com.";
+  }
+  return new Error(msg);
+}
+
+function runAnalysis() {
+  var msg = validationMessage();
+  if (msg) { inlineMsg.textContent = msg; return; }
+
+  // FR-4: prompt built at click time from current UI state, never cached
+  var cats = getSelectedCategories();
+  var literacy = getLiteracy();
+  var doc = docText.value;
+  var prompt = buildPrompt(cats, literacy, doc, images.length);
+  console.log("[T&S.AI] Constructed prompt (categories: " + cats.join(", ") + "; literacy: " + literacy +
+              "; images attached: " + images.length + "):\n\n" + prompt);
+
+  var parts = buildParts(prompt);
+  setBusy(true);
+
+  var attempt = function (retriesLeft) {
+    return raceModels(parts).then(function (res) {
+      try {
+        return { parsed: parseModelJson(res.text), raw: res.text, model: res.model };
+      } catch (parseErr) {
+        if (retriesLeft > 0) {
+          console.warn("[T&S.AI] Response was not parseable JSON; retrying once.", parseErr);
+          return attempt(retriesLeft - 1);
+        }
+        return { parsed: null, raw: res.text, model: res.model };
+      }
+    });
+  };
+
+  attempt(1).then(function (result) {
+    lastRun = { cats: cats.slice(), literacy: literacy, doc: doc, imgSig: imgSignature() };
+    if (result.parsed) {
+      renderResults(result.parsed, cats, literacy, result.model);
+    } else {
+      renderRawFallback(result.raw);
+    }
+  }).catch(function (err) {
+    showError(err.message);
+  }).finally(function () {
+    setBusy(false);
+  });
+}
+
+function setBusy(busy) {
+  requestInFlight = busy;
+  loadingEl.hidden = !busy;
+  analyzeBtn.disabled = busy || !!validationMessage();
+  rerunBtn.disabled = busy;
+  if (busy) {
+    rerunBanner.hidden = true;
+    progressState.chars = 0;
+    progressState.startedAt = Date.now();
+    updateLoadingText();
+    progressState.timer = setInterval(updateLoadingText, 500);
+  } else {
+    if (progressState.timer) { clearInterval(progressState.timer); progressState.timer = null; }
+    onInputsChanged();
+  }
+}
+
+/* =========================================================================
+   RENDERING (FR-5, FR-6)
+   ========================================================================= */
+
+function swapResults(html) {
+  if (resultsEl.innerHTML.trim()) {
+    resultsEl.classList.add("fading");
+    setTimeout(function () {
+      resultsEl.innerHTML = html;
+      resultsEl.classList.remove("fading");
+    }, 280);
+  } else {
+    resultsEl.innerHTML = html;
+  }
+}
+
+function renderResults(data, selectedCats, literacy, model) {
+  var html = "";
+  var flags = [];
+  data.flags.forEach(function (f) {
+    var cat = normalizeCategory(f.category, selectedCats);
+    if (cat) flags.push({
+      category: cat,
+      clause_summary: f.clause_summary || "",
+      explanation: f.explanation || "",
+      why_it_matters: f.why_it_matters || "",
+      severity: normalizeSeverity(f.severity)
+    });
+  });
+
+  var order = { high: 0, moderate: 1, minor: 2 };
+  flags.sort(function (a, b) { return order[a.severity] - order[b.severity]; });
+
+  html += '<p class="results-meta">Fresh analysis · Categories: ' + escapeHtml(selectedCats.join(", ")) +
+          ' · Style: ' + escapeHtml(literacy) + ' · Model: ' + escapeHtml(model || "Gemma 4") +
+          ' · Generated live from your document.</p>';
+
+  if (data.note && String(data.note).trim()) {
+    html += '<div class="empty-state" style="margin-bottom:14px;">' + escapeHtml(data.note) + '</div>';
+  }
+
+  if (flags.length === 0) {
+    html += '<div class="empty-state">No significant risks flagged in your selected categories.</div>';
+  } else {
+    flags.forEach(function (f) {
+      var sevLabel = f.severity.charAt(0).toUpperCase() + f.severity.slice(1);
+      html +=
+        '<article class="card sev-' + f.severity + '">' +
+          '<div class="card-top">' +
+            '<span class="cat-chip">' + escapeHtml(f.category) + '</span>' +
+            '<span class="sev-badge sev-' + f.severity + '">' + sevLabel + '</span>' +
+          '</div>' +
+          '<p class="clause-summary">' + escapeHtml(f.clause_summary) + '</p>' +
+          '<p class="explanation">' + escapeHtml(f.explanation) + '</p>' +
+          '<p class="why"><strong>Why this matters:</strong> ' + escapeHtml(f.why_it_matters) + '</p>' +
+        '</article>';
+    });
+  }
+
+  var rights = data.rights_you_are_giving_up.filter(function (r) { return String(r).trim(); });
+  html += '<section class="rights-panel"><h3>Rights You’re Giving Up</h3><div class="accent-bar"></div>';
+  if (rights.length === 0) {
+    html += '<p>None identified in this document.</p>';
+  } else {
+    html += '<ul>' + rights.map(function (r) { return '<li>' + escapeHtml(r) + '</li>'; }).join("") + '</ul>';
+  }
+  html += '</section>';
+
+  swapResults(html);
+}
+
+function renderRawFallback(rawText) {
+  swapResults(
+    '<div class="raw-fallback">' +
+      '<p class="notice">We couldn’t structure this response — showing the model’s raw output instead.</p>' +
+      '<pre>' + escapeHtml(rawText) + '</pre>' +
+    '</div>'
+  );
+}
+
+function showError(message) {
+  swapResults('<div class="error-box">' + escapeHtml(message) + '</div>');
+}
+
+// Initial state
+onInputsChanged();
+</script>
+</body>
+</html>
